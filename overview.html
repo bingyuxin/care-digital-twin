@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>静居 · 空间总览</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, "Microsoft YaHei", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; color: #23352d; background: #f0f4f2; }
+    .app { max-width: 1400px; min-height: 100vh; margin: auto; padding: 20px; }
+    .top, .panel { border: 1px solid #d7e1da; border-radius: 18px; background: rgba(255,255,255,.92); }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; box-shadow: 0 10px 28px rgba(48,73,59,.035); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .mark { display:grid; place-items:center; width:31px; height:31px; border-radius:10px; background:#23794f; color:#fff; font-weight:600; }
+    .brand b { display:block; font-weight:650; letter-spacing:.01em; }
+    .subtle, .eyebrow { color:#738178; font-size:12px; }
+    .subtle { margin-top:3px; }
+    .status { border-radius:99px; padding:7px 11px; background:#fff2d7; color:#986109; font-size:13px; }
+    .layout { display:grid; grid-template-columns:minmax(0,1.86fr) minmax(288px,.68fr); gap:16px; margin-top:16px; }
+    .main { overflow:hidden; padding:20px; }
+    .title-row { display:flex; align-items:end; justify-content:space-between; gap:16px; }
+    .title-row h1 { margin:4px 0 0; font-size:22px; font-weight:650; letter-spacing:.01em; }
+    .guide { color:#227a4f; font-size:13px; white-space:nowrap; }
+    .plan-note { margin:14px 0 12px; color:#607168; font-size:13px; line-height:1.55; }
+    .cover { position:relative; isolation:isolate; overflow:hidden; aspect-ratio:481 / 247; border:1px solid #d5dfd8; border-radius:14px; background:#e7efeb; box-shadow:inset 0 0 0 8px rgba(255,255,255,.38), 0 16px 32px rgba(44,61,50,.10); }
+    .cover::after { content:""; position:absolute; z-index:1; inset:0; pointer-events:none; background:linear-gradient(135deg,rgba(255,255,255,.17),transparent 32%,rgba(31,48,38,.045)); }
+    .cover img { display:block; width:100%; height:100%; object-fit:cover; }
+    .room-hit, .room-zone { position:absolute; z-index:2; display:block; border:1px solid transparent; border-radius:12px; color:#24342b; text-decoration:none; transition:background .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+    .room-hit::before, .room-zone::before { content:""; position:absolute; inset:0; border:1px dashed rgba(54,94,70,.30); border-radius:inherit; opacity:.42; transition:opacity .2s ease; }
+    .room-hit:hover, .room-hit:focus-visible { border-color:rgba(31,111,70,.78); background:rgba(238,249,242,.22); box-shadow:0 0 0 5px rgba(233,246,237,.58), 0 9px 22px rgba(28,72,48,.14); outline:none; transform:translateY(-1px); }
+    .room-hit:hover::before, .room-hit:focus-visible::before { opacity:.95; }
+    .bedroom-hit { left:4%; top:12%; width:34%; height:39%; }
+    .bathroom-zone { left:4%; top:59%; width:24%; height:36%; }
+    .kitchen-zone { left:65%; top:12%; width:31%; height:29%; }
+    .living-hit { left:42%; top:41%; width:54%; height:54%; }
+    .room-label { position:absolute; left:12px; top:12px; max-width:calc(100% - 24px); padding:8px 10px; border:1px solid rgba(215,226,218,.95); border-radius:9px; background:rgba(255,255,255,.91); box-shadow:0 4px 14px rgba(47,64,54,.08); }
+    .room-label b { display:block; font-size:15px; font-weight:650; }
+    .room-label span { display:block; margin-top:3px; color:#63746a; font-size:11px; white-space:nowrap; }
+    .room-label em { display:inline-block; margin-top:5px; color:#21744a; font-size:11px; font-style:normal; }
+    .living-hit .room-label, .kitchen-zone .room-label { left:auto; right:12px; text-align:right; }
+    .map-scope { position:absolute; z-index:2; left:14px; bottom:14px; padding:8px 10px; border:1px solid rgba(215,226,218,.96); border-radius:9px; background:rgba(255,255,255,.90); color:#5f7067; font-size:12px; box-shadow:0 4px 13px rgba(47,64,54,.07); }
+    .map-scope b { color:#2c4336; font-weight:600; }
+    .legend { display:flex; align-items:center; gap:15px; flex-wrap:wrap; margin-top:13px; color:#63746a; font-size:12px; }
+    .legend span { display:inline-flex; align-items:center; gap:6px; }
+    .dot { width:8px; height:8px; border-radius:50%; background:#21744a; box-shadow:0 0 0 3px #e5f1e8; }
+    .dot.amber { background:#b57512; box-shadow:0 0 0 3px #fff1d3; }
+    .side { padding:20px; align-self:start; }
+    .side h2 { margin:5px 0 8px; font-size:21px; font-weight:650; letter-spacing:.01em; }
+    .side p { margin:0; color:#607168; font-size:13px; line-height:1.58; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:16px 0 20px; }
+    .action { border:1px solid #bb7e23; border-radius:9px; padding:9px; background:#fffaf0; color:#8c5909; font:inherit; font-size:13px; }
+    .section { padding-top:15px; border-top:1px solid #e1e9e4; }
+    .section + .section { margin-top:16px; }
+    .section h3 { margin:0 0 10px; font-size:14px; font-weight:650; }
+    .event { display:grid; grid-template-columns:9px 1fr; gap:8px; margin-top:11px; color:#607168; font-size:13px; }
+    .event i { width:8px; height:8px; margin-top:5px; border-radius:50%; background:#b57512; }
+    .event b { display:block; color:#2d4135; font-weight:650; }
+    @media (max-width:780px) { .app { padding:12px; } .layout { grid-template-columns:1fr; } }
+    @media (max-width:560px) { .top { align-items:flex-start; flex-direction:column; } .main { padding:15px; } .title-row { align-items:flex-start; flex-direction:column; gap:6px; } .guide { white-space:normal; } .room-label { transform:scale(.78); transform-origin:top left; } .living-hit .room-label, .kitchen-zone .room-label { transform-origin:top right; } .actions { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand"><div class="mark" aria-hidden="true">守</div><div><b>静居 · 无扰巡护</b><div class="subtle">林阿姨家 · 3 号照护单元</div></div></div>
+      <div class="status">● 待护理员确认</div>
+    </header>
+    <div class="layout">
+      <section class="panel main">
+        <div class="eyebrow">林阿姨家 · 已覆盖空间总览</div>
+        <div class="title-row"><h1>一室一厅</h1><span class="guide">点击已建房间，进入对应三维空间</span></div>
+        <p class="plan-note">以二维户型图呈现卧室、客厅、厨房和卫生间的空间位置；卧室与客厅已接入三维空间入口。</p>
+        <div class="cover" aria-label="一室一厅二维户型平面图">
+          <img src="floor-plan-2d.png" alt="卧室、客厅、厨房和卫生间二维户型平面图">
+          <a class="room-hit bedroom-hit" href="index.html?room=bedroom" aria-label="进入卧室三维空间">
+            <span class="room-label"><b>卧室</b><span>报平安终端 · 姿态查看</span><em>进入三维 →</em></span>
+          </a>
+          <a class="room-hit living-hit" href="index.html?room=living" aria-label="进入客厅三维空间">
+            <span class="room-label"><b>客厅</b><span>视觉姿态演示 · 设备位置</span><em>进入三维 →</em></span>
+          </a>
+          <div class="room-zone kitchen-zone" aria-label="厨房平面位置">
+            <span class="room-label"><b>厨房</b><span>平面标注</span></span>
+          </div>
+          <div class="room-zone bathroom-zone" aria-label="卫生间平面位置">
+            <span class="room-label"><b>卫生间</b><span>平面标注</span></span>
+          </div>
+          <div class="map-scope"><b>当前建模范围：</b>卧室、客厅；平面标注：厨房、卫生间</div>
+        </div>
+        <div class="legend"><span><i class="dot amber"></i>待确认照护状态</span><span><i class="dot"></i>已建空间与本地终端</span></div>
+      </section>
+      <aside class="panel side">
+        <div class="eyebrow">需要护理员确认</div>
+        <h2>晚间报平安未到</h2>
+        <p>请先电话确认；必要时再安排上门。该状态不是医疗诊断。</p>
+        <div class="actions"><button class="action" type="button">电话确认</button><button class="action" type="button">安排上门</button></div>
+        <section class="section"><h3>本次事件链</h3><div class="event"><i></i><span><b>20:30</b>报平安时间窗开始</span></div><div class="event"><i></i><span><b>20:45</b>未收到老人侧确认</span></div><div class="event"><i></i><span><b>下一步</b>进入护理员任务队列</span></div></section>
+        <section class="section"><h3>隐私边界</h3><p>平台默认保存状态、时间和处理人；不默认上传原始音视频。</p></section>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

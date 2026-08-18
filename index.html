@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>静居 · 三维空间详情</title>
+  <style>
+    :root { color-scheme: light; font-family: Inter, "Microsoft YaHei", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; color: #24342b; background: #f4f7f5; }
+    .app { max-width: 1320px; min-height: 100vh; margin: auto; padding: 20px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid #d7e1da; border-radius: 16px; background: #fff; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .mark { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 10px; background: #227a4f; color: #fff; font-weight: 600; }
+    .brand b { display: block; font-weight: 600; }
+    .subtle { margin-top: 3px; color: #6e7d74; font-size: 12px; }
+    .status { border-radius: 99px; padding: 7px 11px; background: #fff2d7; color: #986109; font-size: 13px; }.status.risk { background:#fff0e3; color:#954a12; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(270px, .72fr); gap: 16px; margin-top: 16px; }
+    .scene-panel, .case-panel { border: 1px solid #d7e1da; border-radius: 16px; background: #fff; overflow: hidden; }
+    .scene-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 17px; border-bottom: 1px solid #e1e9e4; }
+    .breadcrumbs { color: #6e7d74; font-size: 13px; }
+    .scene-toolbar h1 { margin: 4px 0 0; font-size: 20px; font-weight: 600; }
+    .back { border: 1px solid #cddbd2; border-radius: 8px; padding: 8px 10px; background: #fff; color: #486455; font: inherit; font-size: 13px; cursor: pointer; }
+    .viewer { position: relative; height: min(67vh, 620px); min-height: 430px; overflow: hidden; background: radial-gradient(circle at 72% 13%, #fbfaf4 0, #edf4f3 40%, #dde9ed 100%); }
+    canvas { width: 100%; height: 100%; display: block; }
+    .view-hint { position: absolute; z-index:3; left: 15px; bottom: 14px; padding: 8px 10px; border: 1px solid #d7e1da; border-radius: 9px; background: rgba(255,255,255,.88); color: #5e7166; font-size: 12px; }
+    .motion-panel { position: absolute; z-index:3; top: 14px; left: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 28px); padding: 8px; border: 1px solid rgba(210,222,215,.95); border-radius: 11px; background: rgba(255,255,255,.88); box-shadow: 0 8px 24px rgba(40,70,55,.08); }
+    .motion-label { padding: 0 4px; color: #4e6659; font-size: 12px; font-weight: 600; }
+    .motion-button { border: 1px solid #cedbd3; border-radius: 8px; padding: 6px 9px; background: #fff; color: #50665b; font: inherit; font-size: 12px; cursor: pointer; }
+    .motion-button[aria-pressed="true"] { border-color: #227a4f; background: #e8f4eb; color: #17623d; font-weight: 600; }
+    .motion-button.alert { border-color: #c98b47; color: #965a16; background: #fffaf2; }.motion-button.alert[aria-pressed="true"] { border-color:#ad5d20; background:#fff0df; color:#86420e; }
+    .motion-state { margin-left: 3px; color: #2f7161; font-size: 12px; white-space: nowrap; }
+    .pose-readout { position: absolute; z-index:3; top: 74px; right: 14px; width: 155px; padding: 11px 13px; border: 1px solid rgba(210,222,215,.96); border-radius: 10px; background: rgba(255,255,255,.9); color: #54626b; font: 12px/1.42 ui-monospace, SFMono-Regular, Consolas, monospace; box-shadow: 0 8px 24px rgba(40,70,55,.08); }
+    .pose-readout-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; color:#66767b; font-size:10px; letter-spacing:.08em; }.pose-readout-head b{display:inline-flex;align-items:center;gap:5px;color:#2f7161;font-size:10px}.pose-readout-head b::before{content:"";width:7px;height:7px;border-radius:50%;background:#356548}.pose-readout dl{display:grid;grid-template-columns:50px 1fr;gap:4px 7px;margin:0}.pose-readout dt{color:#87929a}.pose-readout dd{margin:0;color:#2e3d45;font-weight:600;text-align:right}
+    .imu-readout { position:absolute; z-index:3; left:14px; top:75px; width:230px; padding:11px 12px; border:1px solid rgba(168,207,226,.98); border-radius:10px; background:rgba(248,253,255,.92); color:#52646d; box-shadow:0 8px 24px rgba(36,84,112,.09); font:11px/1.42 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .imu-readout-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; color:#42657a; font-size:10px; font-weight:700; letter-spacing:.075em; }.imu-state{display:inline-flex;align-items:center;gap:4px;color:#8b630e;font-size:9px;letter-spacing:0}.imu-state::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.imu-state.live{color:#2379a8}.imu-state.offline{color:#9a5a25}.imu-readout dl{display:grid;grid-template-columns:60px 1fr;gap:3px 7px;margin:0}.imu-readout dt{color:#80909a}.imu-readout dd{margin:0;color:#2e4b5c;font-weight:650;text-align:right}.imu-axis{margin:8px 0 0;color:#677c88;font-size:9px}.imu-actions{margin-top:9px;display:flex;justify-content:space-between;align-items:center;gap:8px}.imu-zero{border:1px solid #93bfd4;border-radius:6px;padding:5px 7px;background:#f5fbfe;color:#276885;cursor:pointer;font:inherit;font-size:10px}.imu-note{margin:0;color:#687e8a;font-size:9px;line-height:1.38;text-align:right}
+    .device-pin { position:absolute; z-index:3; right:14px; bottom:14px; display:grid; grid-template-columns:9px 1fr; gap:7px; align-items:start; width:155px; padding:9px 11px; border:1px solid rgba(184,211,223,.95); border-radius:10px; background:rgba(249,253,255,.91); color:#52646d; box-shadow:0 8px 24px rgba(40,70,55,.08); font-size:11px; line-height:1.35; }.device-pin i{width:8px;height:8px;margin-top:3px;border-radius:50%;background:#257eac;box-shadow:0 0 0 4px rgba(37,126,172,.13)}.device-pin b{display:block;color:#315364;font-size:11px}.device-pin span{display:block;color:#73828a;margin-top:2px}
+    .danger-flash { display:none; }.viewer.danger-active { outline:8px solid rgba(224,66,44,.48); outline-offset:-8px; animation:dangerPulse .78s ease-in-out infinite; }.viewer.warning-active { outline:8px solid rgba(211,128,33,.42); outline-offset:-8px; animation:warningPulse 1.2s ease-in-out infinite; }@keyframes dangerPulse{50%{outline-color:rgba(238,46,37,.96)}}@keyframes warningPulse{50%{outline-color:rgba(211,128,33,.88)}}
+    .loading { position: absolute; inset: 0; display: grid; place-items: center; color: #617268; font-size: 14px; }
+    .case-panel { padding: 19px; align-self: start; }
+    .eyebrow { color: #6e7d74; font-size: 12px; }
+    h2 { margin: 5px 0 8px; font-size: 20px; font-weight: 600; }
+    p { margin: 0; color: #617268; font-size: 13px; line-height: 1.55; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 15px 0 19px; }
+    button.action { border: 1px solid #bb7e23; border-radius: 9px; padding: 9px; background: #fffaf0; color: #8c5909; font: inherit; font-size: 13px; }
+    .section { padding-top: 15px; border-top: 1px solid #e1e9e4; }
+    .section + .section { margin-top: 16px; }
+    .section h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+    .timeline { display: grid; gap: 12px; }
+    .event { display: grid; grid-template-columns: 9px 1fr; gap: 8px; color: #617268; font-size: 13px; }
+    .dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #b57512; }
+    .event b { display: block; color: #2e4035; font-weight: 600; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; color: #617268; font-size: 12px; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 8px; height: 8px; border-radius: 50%; background: #257eac; }
+    .swatch.amber { background: #b57512; }
+    @media (max-width: 780px) { .app { padding: 12px; } .layout { grid-template-columns: 1fr; } .viewer { height: 56vh; min-height: 390px; } }
+    @media (max-width: 460px) { .top { align-items: flex-start; flex-direction: column; } .actions { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand"><div class="mark" aria-hidden="true">守</div><div><b>静居 · 无扰巡护</b><div class="subtle" id="home-path">林阿姨家 · 二维总览 / 客厅</div></div></div>
+      <div class="status" id="top-status">● 待护理员确认</div>
+    </header>
+    <div class="layout">
+      <section class="scene-panel" aria-label="客厅三维空间详情">
+        <div class="scene-toolbar"><div><div class="breadcrumbs" id="breadcrumbs">二维总览 / 客厅</div><h1 id="room-title">客厅 · 三维空间</h1></div><button class="back" type="button" onclick="location.href='overview.html'">← 返回二维</button></div>
+        <div class="viewer" id="viewer">
+          <div class="loading" id="loading">正在载入真实户型模型…</div>
+          <div class="danger-flash" aria-hidden="true"></div>
+          <div class="motion-panel" aria-label="姿态演示控制">
+            <span class="motion-label">视觉姿态演示</span>
+            <button class="motion-button" type="button" data-pose="walking" aria-pressed="true">行走</button>
+            <button class="motion-button" type="button" data-pose="standing" aria-pressed="false">站立</button>
+            <button class="motion-button" type="button" data-pose="sitting" aria-pressed="false">坐下</button>
+            <button class="motion-button" type="button" data-pose="lying" aria-pressed="false">躺卧</button>
+            <button class="motion-button alert" type="button" data-pose="falling" aria-pressed="false">跌倒</button>
+            <button class="motion-button alert" type="button" data-pose="prolonged" aria-pressed="false">久躺</button>
+            <span class="motion-state" id="motion-state">当前：行走（演示）</span>
+          </div>
+          <section class="pose-readout" aria-label="视觉姿态状态">
+            <div class="pose-readout-head"><span>LOCAL VISION</span><b id="pose-badge">行走</b></div>
+            <dl><dt>姿态</dt><dd id="pose-value">行走</dd><dt>场景</dt><dd id="surface-value">客厅通道</dd><dt>动作</dt><dd id="motion-value">连续移动</dd><dt>持续</dt><dd id="duration-value">演示中</dd><dt>数据</dt><dd>本地演示</dd></dl>
+          </section>
+          <section class="imu-readout" aria-label="相机 IMU 到三维坐标系的映射状态">
+            <div class="imu-readout-head"><span>IMU → 3D AXIS</span><b class="imu-state" id="imu-state">等待本地桥</b></div>
+            <dl><dt>PITCH / X</dt><dd id="imu-pitch">--</dd><dt>ROLL / Y</dt><dd id="imu-roll">--</dd><dt>YAW / Z</dt><dd id="imu-yaw">--</dd><dt>GYRO CAL</dt><dd id="imu-calibration">--</dd></dl>
+            <div class="imu-axis">场景坐标轴：X 红 · Y 绿 · Z 蓝</div>
+            <div class="imu-actions"><button class="imu-zero" type="button" id="imu-zero">以当前姿态为零点</button><p class="imu-note" id="imu-note">无模拟数据</p></div>
+          </section>
+          <div class="device-pin" aria-label="设备安装位置"><i></i><div><b>MaixCAM2 · IMU 映射</b><span id="device-location">客厅左后墙角 · 蓝色光束等待真实姿态</span></div></div>
+          <div class="view-hint">拖动旋转 · 滚轮缩放 · 蓝色光束由相机 IMU 姿态驱动；骨架为视觉姿态演示</div>
+        </div>
+      </section>
+      <aside class="case-panel">
+        <div class="eyebrow" id="case-eyebrow">需要护理员确认</div><h2 id="case-title">晚间报平安未到</h2><p id="case-description">请先电话确认；必要时再安排上门。该状态不是医疗诊断。</p>
+        <div class="actions"><button class="action" type="button">电话确认</button><button class="action" type="button">安排上门</button></div>
+        <section class="section"><h3>本次事件链</h3><div class="timeline"><div class="event"><i class="dot"></i><span><b>20:30</b>报平安时间窗开始</span></div><div class="event"><i class="dot"></i><span><b>20:45</b>未收到老人侧确认</span></div><div class="event"><i class="dot"></i><span><b>下一步</b>进入护理员任务队列</span></div></div></section>
+        <section class="section"><h3>空间标记</h3><div class="legend"><span><i class="swatch amber"></i>待确认事件</span><span><i class="swatch"></i>设备位置</span></div></section>
+        <section class="section"><h3>隐私边界</h3><p>平台默认保存状态、时间和处理人；不默认上传原始音视频。</p></section>
+      </aside>
+    </div>
+  </main>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+    import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+    import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+
+    const room = new URLSearchParams(location.search).get('room');
+    const view = room === 'bedroom'
+      ? {
+          name: '卧室', model: './elder-bedroom-daytime.glb', deviceLocation: '卧室左后墙角 · 等待 IMU 姿态流',
+          scan: { origin: new THREE.Vector3(-2.90, 2.20, -2.40), direction: new THREE.Vector3(.76, -.24, .68), range: 3.65, radius: 1.02 }
+        }
+      : {
+          name: '客厅', model: './elder-home-warm.glb', deviceLocation: '客厅左后墙角 · 等待 IMU 姿态流',
+          scan: { origin: new THREE.Vector3(-3.80, 2.48, -2.80), direction: new THREE.Vector3(.78, -.22, .70), range: 4.45, radius: 1.26 }
+        };
+    document.getElementById('home-path').textContent = '林阿姨家 · 二维总览 / ' + view.name;
+    document.getElementById('breadcrumbs').textContent = '二维总览 / ' + view.name;
+    document.getElementById('room-title').textContent = view.name + ' · 三维空间';
+    document.getElementById('device-location').textContent = view.deviceLocation;
+    const host = document.getElementById('viewer');
+    const loading = document.getElementById('loading');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe8efea);
+    scene.fog = new THREE.Fog(0xe8efea, 17, 34);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 1000);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2.03;
+    controls.target.set(0, 0.8, 0);
+    scene.add(new THREE.HemisphereLight(0xeaf8ff, 0xcbd3c5, 0.76));
+    const fillLight = new THREE.DirectionalLight(0xbdd9e6, 0.26);
+    fillLight.position.set(-5, 4, -3);
+    scene.add(fillLight);
+    const daylight = new THREE.DirectionalLight(0xffedc9, 1.08);
+    daylight.position.set(5.5, 8, 3.8);
+    daylight.castShadow = true;
+    daylight.shadow.mapSize.set(2048, 2048);
+    daylight.shadow.camera.left = -11;
+    daylight.shadow.camera.right = 11;
+    daylight.shadow.camera.top = 11;
+    daylight.shadow.camera.bottom = -11;
+    daylight.shadow.camera.near = 0.4;
+    daylight.shadow.camera.far = 28;
+    daylight.shadow.normalBias = 0.025;
+    scene.add(daylight);
+
+    // The source model keeps procedural Blender materials for the presentation
+    // render.  glTF does not retain those node graphs, so give the web viewer
+    // a compact, local canvas version of the same wood / fabric / plaster
+    // character instead of falling back to featureless flat colours.
+    function makeSurfaceTexture(kind, base, accent, repeat) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.lineCap = 'round';
+
+      if (kind === 'wood') {
+        for (let y = 5; y < 512; y += 6) {
+          const wave = Math.sin(y * .131) * 5 + Math.sin(y * .047) * 8;
+          ctx.strokeStyle = accent;
+          ctx.globalAlpha = .12 + (Math.sin(y * .19) + 1) * .055;
+          ctx.lineWidth = 1 + (y % 5 === 0 ? .8 : 0);
+          ctx.beginPath();
+          ctx.moveTo(-12, y + wave);
+          for (let x = 42; x <= 528; x += 42) {
+            ctx.quadraticCurveTo(x - 21, y - wave, x, y + Math.sin((x + y) * .026) * 5 + wave);
+          }
+          ctx.stroke();
+        }
+      } else if (kind === 'fabric') {
+        ctx.globalAlpha = .16;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1;
+        for (let step = 2; step < 512; step += 5) {
+          ctx.beginPath(); ctx.moveTo(0, step); ctx.lineTo(512, step + 3); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(step, 0); ctx.lineTo(step + 3, 512); ctx.stroke();
+        }
+      } else if (kind === 'plaster') {
+        ctx.fillStyle = accent;
+        for (let y = 0; y < 512; y += 7) {
+          for (let x = (y / 7) % 2 ? 3 : 0; x < 512; x += 9) {
+            ctx.globalAlpha = .025 + ((x * 17 + y * 13) % 11) * .004;
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+      } else if (kind === 'rug') {
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = .12;
+        for (let step = 0; step < 512; step += 7) {
+          ctx.beginPath(); ctx.moveTo(0, step); ctx.lineTo(512, step + 2); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(repeat, repeat);
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return texture;
+    }
+
+    const warmWebTextures = {
+      wood: makeSurfaceTexture('wood', '#8b522b', '#4b220f', 2.2),
+      paleWood: makeSurfaceTexture('wood', '#c9854f', '#70401e', 1.8),
+      fabric: makeSurfaceTexture('fabric', '#4f7873', '#c0d4c8', 6),
+      cushion: makeSurfaceTexture('fabric', '#6c958c', '#d7e6d7', 6),
+      plaster: makeSurfaceTexture('plaster', '#e2dac9', '#8e806d', 3),
+      rug: makeSurfaceTexture('rug', '#b7a98a', '#6e604b', 7),
+    };
+
+    function applyWarmMaterial(material) {
+      const name = material.name || '';
+      const setSurface = (texture, roughness, bumpScale) => {
+        material.map = texture;
+        material.bumpMap = texture;
+        material.bumpScale = bumpScale;
+        material.color.set(0xffffff);
+        material.roughness = roughness;
+        material.metalness = 0;
+      };
+      if (/Oak floor/i.test(name)) setSurface(warmWebTextures.wood, .48, .035);
+      else if (/Light wood/i.test(name)) setSurface(warmWebTextures.paleWood, .42, .028);
+      else if (name === 'Sofa') setSurface(warmWebTextures.fabric, .82, .018);
+      else if (/Sofa cushions/i.test(name)) setSurface(warmWebTextures.cushion, .86, .016);
+      else if (name === 'Rug') setSurface(warmWebTextures.rug, .94, .024);
+      else if (name === 'Soft warm wall') setSurface(warmWebTextures.plaster, .88, .006);
+      else if (name === 'Daylight window') {
+        material.color.set(0xb8e6ef);
+        material.roughness = .13;
+        material.metalness = .04;
+        material.emissive.set(0x164b5c);
+        material.emissiveIntensity = .10;
+      } else if (name === 'TV screen') {
+        material.roughness = .17;
+        material.metalness = .35;
+        material.emissive.set(0x063040);
+        material.emissiveIntensity = .14;
+      }
+      material.needsUpdate = true;
+    }
+
+    // The beam is rooted at the MaixCAM2 position in the room. Its rest direction
+    // comes from the room model; its *rotation* comes only from real IMU packets.
+    // It is therefore a visualisation of relative orientation, not a calibrated
+    // optical FOV, depth map, or a claim that raw video leaves the home.
+    function createCameraScanEffect(spec) {
+      const group = new THREE.Group();
+      group.name = 'MaixCAM2 IMU orientation frame';
+      group.position.copy(spec.origin);
+      const direction = spec.direction.clone().normalize();
+      const cyan = 0x49bff3;
+      const coneMaterial = new THREE.MeshBasicMaterial({
+        color: cyan, transparent: true, opacity: .105, side: THREE.DoubleSide,
+        depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(spec.radius, spec.range, 48, 1, true), coneMaterial);
+      const orientCone = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().negate());
+      cone.quaternion.copy(orientCone);
+      cone.position.copy(direction).multiplyScalar(spec.range / 2);
+      cone.renderOrder = 1;
+      group.add(cone);
+
+      const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x73d4ff, transparent: true, opacity: .30, depthWrite: false });
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(cone.geometry, 18), edgeMaterial);
+      edges.quaternion.copy(cone.quaternion);
+      edges.position.copy(cone.position);
+      edges.renderOrder = 2;
+      group.add(edges);
+
+      const sensorLight = new THREE.PointLight(0x45bdf0, .38, 3.0, 2);
+      group.add(sensorLight);
+
+      const axes = new THREE.AxesHelper(.46);
+      axes.name = 'MaixCAM2 IMU axes (X red, Y green, Z blue)';
+      axes.renderOrder = 4;
+      group.add(axes);
+
+      const rings = [];
+      for (let index = 0; index < 3; index += 1) {
+        const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xa7e8ff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(.090, .115, 36), ringMaterial);
+        ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
+        ring.renderOrder = 3;
+        group.add(ring);
+        rings.push({ ring, material: ringMaterial, offset: index / 3 });
+      }
+      scene.add(group);
+      return { group, spec, direction, coneMaterial, edgeMaterial, sensorLight, rings };
+    }
+    const cameraScanEffect = createCameraScanEffect(view.scan);
+    const imuElements = {
+      state: document.getElementById('imu-state'), note: document.getElementById('imu-note'),
+      pitch: document.getElementById('imu-pitch'), roll: document.getElementById('imu-roll'),
+      yaw: document.getElementById('imu-yaw'), calibration: document.getElementById('imu-calibration'),
+    };
+    const imuMapping = {
+      baseline: null, latest: null, target: new THREE.Quaternion(), lastPacketMs: 0, socket: null,
+    };
+
+    function setIMUState(label, mode = '', note = '') {
+      imuElements.state.textContent = label;
+      imuElements.state.className = 'imu-state' + (mode ? ' ' + mode : '');
+      if (note) imuElements.note.textContent = note;
+    }
+
+    function shortestAngleDelta(value, baseline) {
+      return ((value - baseline + 540) % 360) - 180;
+    }
+
+    function mapIMUToBeam(packet) {
+      if (packet.raw_valid !== true) {
+        imuElements.calibration.textContent = '读数为 0';
+        setIMUState('读数无效', 'offline', '驱动已连通；等待非零 acc / gyro');
+        return;
+      }
+      const angles = { pitch: Number(packet.pitch), roll: Number(packet.roll), yaw: Number(packet.yaw) };
+      if (![angles.pitch, angles.roll, angles.yaw].every(Number.isFinite)) return;
+      if (!imuMapping.baseline) imuMapping.baseline = { ...angles };
+      imuMapping.latest = angles;
+      const pitch = THREE.MathUtils.degToRad(shortestAngleDelta(angles.pitch, imuMapping.baseline.pitch));
+      const roll = THREE.MathUtils.degToRad(shortestAngleDelta(angles.roll, imuMapping.baseline.roll));
+      const yaw = THREE.MathUtils.degToRad(shortestAngleDelta(angles.yaw, imuMapping.baseline.yaw));
+      // MaixCAM2 reports X=right, Y=front, Z=up.  The scene uses Y=up; this
+      // mapping is intentionally isolated so the three signs can be tuned to
+      // the physical camera mount without changing the data transport.
+      imuMapping.target.setFromEuler(new THREE.Euler(-pitch, -yaw, roll, 'YXZ'));
+      imuMapping.lastPacketMs = performance.now();
+      imuElements.pitch.textContent = angles.pitch.toFixed(1) + '°';
+      imuElements.roll.textContent = angles.roll.toFixed(1) + '°';
+      imuElements.yaw.textContent = angles.yaw.toFixed(1) + '°';
+      imuElements.calibration.textContent = packet.gyro_calibrated ? '已加载' : '未校准';
+      setIMUState('真实数据', 'live', packet.gyro_calibrated ? '本地 IMU · 已校准' : '本地 IMU · yaw 可能漂移');
+    }
+
+    function connectIMUBridge() {
+      const configuredPort = new URLSearchParams(location.search).get('imu_port') || '8786';
+      const hostName = location.hostname || '127.0.0.1';
+      const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = scheme + '//' + hostName + ':' + configuredPort + '/ws/imu';
+      setIMUState('等待本地桥', '', '没有模拟数据');
+      try {
+        const socket = new WebSocket(url);
+        imuMapping.socket = socket;
+        socket.addEventListener('open', () => setIMUState('桥已连接', '', '等待相机 IMU 数据'));
+        socket.addEventListener('message', (event) => {
+          try {
+            const packet = JSON.parse(event.data);
+            if (packet.type === 'maixcam2.imu.euler.v1') mapIMUToBeam(packet);
+          } catch (_error) { /* Ignore a malformed local UDP packet. */ }
+        });
+        socket.addEventListener('close', () => {
+          if (imuMapping.socket === socket) {
+            setIMUState('桥已断开', 'offline', '2 秒后重连；没有模拟数据');
+            window.setTimeout(connectIMUBridge, 2000);
+          }
+        });
+        socket.addEventListener('error', () => socket.close());
+      } catch (_error) {
+        setIMUState('桥不可用', 'offline', '请启动 imu_stream_bridge.py');
+        window.setTimeout(connectIMUBridge, 2000);
+      }
+    }
+
+    document.getElementById('imu-zero').addEventListener('click', () => {
+      if (!imuMapping.latest) {
+        setIMUState('等待 IMU', '', '尚未收到真实姿态，无法设零点');
+        return;
+      }
+      imuMapping.baseline = { ...imuMapping.latest };
+      imuMapping.target.identity();
+      setIMUState('真实数据', 'live', '当前安装姿态已设为零点');
+    });
+    connectIMUBridge();
+
+    function updateCameraScanEffect(elapsed) {
+      const breath = .5 + .5 * Math.sin(elapsed * 2.0);
+      if (imuMapping.lastPacketMs && performance.now() - imuMapping.lastPacketMs > 1600 && imuElements.state.classList.contains('live')) {
+        setIMUState('数据已停', 'offline', '桥仍在线；等待相机继续发送');
+      }
+      cameraScanEffect.group.quaternion.slerp(imuMapping.target, .16);
+      cameraScanEffect.coneMaterial.opacity = .085 + breath * .045;
+      cameraScanEffect.edgeMaterial.opacity = .19 + breath * .15;
+      cameraScanEffect.sensorLight.intensity = .25 + breath * .22;
+      const ringAxis = cameraScanEffect.direction;
+      const baseWidth = .115;
+      cameraScanEffect.rings.forEach(({ ring, material, offset }) => {
+        const progress = (elapsed * .19 + offset) % 1;
+        const distance = .18 + (cameraScanEffect.spec.range - .18) * progress;
+        ring.position.copy(ringAxis).multiplyScalar(distance);
+        const radius = Math.max(.04, cameraScanEffect.spec.radius * distance / cameraScanEffect.spec.range);
+        ring.scale.setScalar(radius / baseWidth);
+        material.opacity = .32 * (1 - progress) + .025;
+      });
+    }
+
+    // A Guardian-inspired posture avatar: rounded limb capsules, joint nodes, one
+    // visible local-device cuff, and a small floor scan grid. It still represents
+    // only a local vision posture class, not a biometric identity or precise track.
+    function createPoseSkeleton() {
+      const group = new THREE.Group();
+      group.name = 'Visual pose skeleton';
+      // About 1.75 m tall: appropriate for the bed length and sofa width in these scenes.
+      group.scale.setScalar(.86);
+      const body = new THREE.Group();
+      group.add(body);
+      const limbMaterial = new THREE.MeshStandardMaterial({
+        color: 0xa6afb9, emissive: 0x3b4651, emissiveIntensity: 0.13,
+        roughness: 0.48, transparent: true, opacity: 0.97
+      });
+      const jointMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd4dbe1, emissive: 0x4f5b68, emissiveIntensity: 0.11,
+        roughness: 0.34
+      });
+      const cuffMaterial = new THREE.MeshStandardMaterial({ color: 0x356548, emissive: 0x183f2a, emissiveIntensity: 0.18, roughness: 0.42 });
+      const faceMaterial = new THREE.MeshStandardMaterial({ color: 0x77828d, roughness: 0.5 });
+      const jointGeometry = new THREE.SphereGeometry(0.075, 16, 12);
+      const joints = [];
+
+      function joint(parent, position, scale = 1) {
+        const mesh = new THREE.Mesh(jointGeometry, jointMaterial);
+        mesh.position.copy(position);
+        mesh.scale.setScalar(scale);
+        parent.add(mesh);
+        joints.push(mesh);
+        return mesh;
+      }
+      function downCapsule(parent, length, radius, material = limbMaterial) {
+        const capsuleLength = Math.max(0.025, length - radius * 2);
+        const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, capsuleLength, 5, 12), material);
+        mesh.position.y = -length / 2;
+        parent.add(mesh);
+        return mesh;
+      }
+      function limb(x, topY, upperLength, lowerLength, isArm = false) {
+        const upperPivot = new THREE.Group();
+        upperPivot.position.set(x, topY, 0);
+        body.add(upperPivot);
+        joint(upperPivot, new THREE.Vector3(0, 0, 0));
+        downCapsule(upperPivot, upperLength, isArm ? .085 : .11);
+        const lowerPivot = new THREE.Group();
+        lowerPivot.position.y = -upperLength;
+        upperPivot.add(lowerPivot);
+        joint(lowerPivot, new THREE.Vector3(0, 0, 0), .9);
+        downCapsule(lowerPivot, lowerLength, isArm ? .07 : .095);
+        joint(lowerPivot, new THREE.Vector3(0, -lowerLength, 0), .82);
+        return { upperPivot, lowerPivot, lowerLength };
+      }
+
+      // Pelvis, torso, neck and head use soft, readable volumes rather than rods.
+      joint(body, new THREE.Vector3(0, .88, 0), 1.05);
+      const torso = new THREE.Group();
+      torso.position.set(0, .88, 0);
+      body.add(torso);
+      const spine = new THREE.Mesh(new THREE.CapsuleGeometry(.18, .34, 6, 14), limbMaterial);
+      spine.position.y = .30;
+      spine.scale.set(.92, 1, .82);
+      torso.add(spine);
+      joint(torso, new THREE.Vector3(0, .62, 0), .95);
+      const shoulderBar = new THREE.Mesh(new THREE.CapsuleGeometry(.075, .46, 5, 12), limbMaterial);
+      shoulderBar.rotation.z = Math.PI / 2;
+      shoulderBar.position.y = .62;
+      torso.add(shoulderBar);
+      joint(torso, new THREE.Vector3(0, .75, 0), .7);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.17, 18, 14), jointMaterial);
+      head.position.set(0, .96, 0);
+      head.scale.set(.86, 1.2, .88);
+      torso.add(head);
+      const face = new THREE.Mesh(new THREE.SphereGeometry(.052, 12, 10), faceMaterial);
+      face.position.set(0, .97, -.145);
+      face.scale.set(1, 1.4, .45);
+      torso.add(face);
+
+      const leftArm = limb(-.31, 1.48, .36, .31, true);
+      const rightArm = limb(.31, 1.48, .36, .31, true);
+      const leftLeg = limb(-.16, .87, .43, .42);
+      const rightLeg = limb(.16, .87, .43, .42);
+      const hipBar = new THREE.Mesh(new THREE.CapsuleGeometry(.08, .22, 5, 12), limbMaterial);
+      hipBar.rotation.z = Math.PI / 2;
+      hipBar.position.set(0, .88, 0);
+      body.add(hipBar);
+      const cuff = new THREE.Mesh(new THREE.BoxGeometry(.19, .10, .20), cuffMaterial);
+      cuff.position.set(0, -.15, 0);
+      rightArm.lowerPivot.add(cuff);
+      const leftFoot = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .17, 5, 10), limbMaterial);
+      leftFoot.rotation.x = Math.PI / 2;
+      leftFoot.position.set(0, -.42, -.08);
+      leftLeg.lowerPivot.add(leftFoot);
+      const rightFoot = leftFoot.clone();
+      rightLeg.lowerPivot.add(rightFoot);
+
+      const scanGrid = new THREE.GridHelper(2.65, 14, 0x8ba3b5, 0xc9d9e4);
+      scanGrid.name = 'Pose scan grid';
+      const gridMaterials = Array.isArray(scanGrid.material) ? scanGrid.material : [scanGrid.material];
+      gridMaterials.forEach((material) => { material.transparent = true; material.opacity = .34; });
+
+      return { group, body, torso, leftArm, rightArm, leftLeg, rightLeg, joints, scanGrid };
+    }
+
+    const poseSkeleton = createPoseSkeleton();
+    poseSkeleton.group.traverse((object) => {
+      if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; }
+    });
+    scene.add(poseSkeleton.group);
+    scene.add(poseSkeleton.scanGrid);
+    // Each final pose is tied to a real surface in its corresponding model.
+    // Route points stay in the clear floor area so a pose change reads as a small action,
+    // not as an avatar teleporting through a sofa or bed.
+    const poseMap = room === 'bedroom'
+      ? {
+          // Bed bounds in this GLB: x -1.05..0.34, z -0.80..1.20, top y 0.81.
+          walking: { origin: new THREE.Vector3(1.20, .03, -.30), excursion: .25 },
+          standing: { target: new THREE.Vector3(1.20, .03, -.30), approach: new THREE.Vector3(1.20, .03, -.30), route: [], facing: 0 },
+          sitting: {
+            // The right mattress edge: hip height matches the 0.81 m bed surface.
+            target: new THREE.Vector3(.40, .03, .25), approach: new THREE.Vector3(.78, .03, .25),
+            route: [new THREE.Vector3(.96, .03, -.02), new THREE.Vector3(.82, .03, .25)], facing: 0
+          },
+          lying: {
+            // Head-to-foot alignment spans z 1.05 to about -0.85, within the bed length.
+            // faceNormal +Y makes this explicitly face-up, never prone.
+            target: new THREE.Vector3(-.35, .92, 1.10), approach: new THREE.Vector3(-.35, .03, 1.65),
+            route: [new THREE.Vector3(.96, .03, -.02), new THREE.Vector3(1.00, .03, 1.00), new THREE.Vector3(.50, .03, 1.65)], bodyDirection: new THREE.Vector3(0, 0, -1), faceNormal: new THREE.Vector3(0, 1, 0), facing: 0
+          },
+          falling: {
+            // Different from rest: a side-on fall into the clear bed-front floor zone.
+            target: new THREE.Vector3(1.20, .37, 1.50), approach: new THREE.Vector3(1.20, .03, 1.50),
+            route: [new THREE.Vector3(1.20, .03, .86)], bodyDirection: new THREE.Vector3(0, 0, -1), faceNormal: new THREE.Vector3(1, 0, 0), facing: 0
+          },
+          prolonged: {
+            // Same face-up bed posture as rest; duration/context makes it a confirmation state.
+            target: new THREE.Vector3(-.35, .92, 1.10), approach: new THREE.Vector3(-.35, .03, 1.65),
+            route: [new THREE.Vector3(.96, .03, -.02), new THREE.Vector3(1.00, .03, 1.00), new THREE.Vector3(.50, .03, 1.65)], bodyDirection: new THREE.Vector3(0, 0, -1), faceNormal: new THREE.Vector3(0, 1, 0), facing: 0
+          }
+        }
+      : {
+          walking: { origin: new THREE.Vector3(2.10, .03, -.55), excursion: .45 },
+          standing: { target: new THREE.Vector3(2.35, .03, -.55), approach: new THREE.Vector3(2.35, .03, -.55), route: [new THREE.Vector3(2.20, .03, -.55)], facing: 0 },
+          sitting: {
+            // Right-hand sofa cushion, entered from the clear front side of the sofa.
+            target: new THREE.Vector3(.78, .00, .36), approach: new THREE.Vector3(.78, .03, -.48),
+            route: [new THREE.Vector3(1.86, .03, -.48)], facing: 0
+          },
+          lying: {
+            // A face-up rest is tied to the sofa surface, not the floor.
+            target: new THREE.Vector3(-1.00, .90, .40), approach: new THREE.Vector3(-1.00, .03, -.48),
+            route: [new THREE.Vector3(1.86, .03, -.48)], bodyDirection: new THREE.Vector3(1, 0, 0), faceNormal: new THREE.Vector3(0, 1, 0), facing: 0
+          },
+          falling: {
+            // Different from lying: it ends side-on on the clear floor after a rapid fall transition.
+            target: new THREE.Vector3(3.20, .37, .10), approach: new THREE.Vector3(3.20, .03, .10),
+            route: [new THREE.Vector3(2.80, .03, -.55), new THREE.Vector3(3.20, .03, -.55)], bodyDirection: new THREE.Vector3(0, 0, -1), faceNormal: new THREE.Vector3(1, 0, 0), facing: 0
+          },
+          prolonged: {
+            target: new THREE.Vector3(-1.00, .90, .40), approach: new THREE.Vector3(-1.00, .03, -.48),
+            route: [new THREE.Vector3(1.86, .03, -.48)], bodyDirection: new THREE.Vector3(1, 0, 0), faceNormal: new THREE.Vector3(0, 1, 0), facing: 0
+          }
+        };
+    const poseLabels = { walking: '行走', standing: '站立', sitting: '坐下', lying: '躺卧', falling: '跌倒', prolonged: '久躺' };
+    let activePose = 'walking';
+    const poseClock = new THREE.Clock();
+    const actorPosition = poseMap.walking.origin.clone();
+    let transition = null;
+    let previousPoseTime = 0;
+    // The face marker on the avatar points along local -Z. Keep this yaw in sync
+    // with the actual route direction so it no longer appears to walk sideways.
+    let actorYaw = 0;
+    function wrapAngle(angle) {
+      return Math.atan2(Math.sin(angle), Math.cos(angle));
+    }
+    function turnToward(dx, dz, delta, responsiveness = 10) {
+      if (Math.hypot(dx, dz) < .0001) return;
+      const desiredYaw = Math.atan2(-dx, -dz);
+      actorYaw = wrapAngle(actorYaw + wrapAngle(desiredYaw - actorYaw) * Math.min(1, delta * responsiveness));
+    }
+    function settleFacing(pose, delta, blend) {
+      const desiredYaw = poseMap[pose]?.facing;
+      if (Number.isFinite(desiredYaw)) {
+        actorYaw = wrapAngle(actorYaw + wrapAngle(desiredYaw - actorYaw) * Math.min(1, delta * 7 + blend * .08));
+      }
+    }
+    // The avatar's face points along local -Z.  Building a basis from its body
+    // direction and face normal is less error-prone than hand-written Euler
+    // angles: normal resting poses are face-up; a fall is visibly side-on.
+    const uprightQuaternion = new THREE.Quaternion();
+    const poseQuaternion = new THREE.Quaternion();
+    const poseBasis = new THREE.Matrix4();
+    const poseXAxis = new THREE.Vector3();
+    function orientOnSurface(rig, pose, blend) {
+      const config = poseMap[pose];
+      if (!config?.bodyDirection || !config?.faceNormal) {
+        rig.group.rotation.set(0, actorYaw, 0);
+        return;
+      }
+      const yAxis = config.bodyDirection.clone().normalize();
+      const zAxis = config.faceNormal.clone().normalize().multiplyScalar(-1);
+      poseXAxis.crossVectors(yAxis, zAxis).normalize();
+      poseQuaternion.setFromRotationMatrix(poseBasis.makeBasis(poseXAxis, yAxis, zAxis));
+      uprightQuaternion.setFromEuler(new THREE.Euler(0, actorYaw, 0));
+      rig.group.quaternion.copy(uprightQuaternion).slerp(poseQuaternion, blend);
+    }
+
+    function setMotionLabel(text) {
+      document.getElementById('motion-state').textContent = text;
+    }
+
+    function updateCareCopy(pose) {
+      const topStatus = document.getElementById('top-status');
+      const eyebrow = document.getElementById('case-eyebrow');
+      const title = document.getElementById('case-title');
+      const description = document.getElementById('case-description');
+      host.classList.toggle('danger-active', pose === 'falling');
+      host.classList.toggle('warning-active', pose === 'prolonged');
+      topStatus.classList.toggle('risk', pose === 'falling' || pose === 'prolonged');
+      if (pose === 'falling') {
+        topStatus.textContent = '● 疑似跌倒待确认';
+        eyebrow.textContent = '建议优先确认';
+        title.textContent = '疑似跌倒后未恢复站立';
+        description.textContent = '本地视觉演示为快速倒地后保持地面躺卧；先呼叫确认，必要时安排上门。该状态不是医疗诊断。';
+      } else if (pose === 'prolonged') {
+        topStatus.textContent = '● 长时间躺卧待确认';
+        eyebrow.textContent = '需要护理员确认';
+        title.textContent = '长时间躺卧超出个人基线';
+        description.textContent = '躺卧本身不等于异常；当持续时长、时段和未响应情况同时异常时，进入确认流程。';
+      } else {
+        topStatus.textContent = '● 空间状态演示';
+        eyebrow.textContent = '本地视觉姿态演示';
+        title.textContent = pose === 'lying' ? '卧床／休息姿态' : poseLabels[pose] + '姿态';
+        description.textContent = '该画面只呈现空间内的姿态类别与事件流程，不代表实时定位或医疗诊断。';
+      }
+    }
+
+    const poseDetails = room === 'bedroom'
+      ? {
+          walking: ['卧室通道', '连续移动', '演示中'], standing: ['床侧通道', '保持站立', '演示中'],
+          sitting: ['床边', '完成坐下', '演示中'], lying: ['床面', '正常卧床休息', '演示中'],
+          falling: ['床前地面', '快速倒地后未恢复', '0.8 秒倒地（演示）'], prolonged: ['床面', '超过个人作息基线', '≥ 2 小时（演示）']
+        }
+      : {
+          walking: ['客厅通道', '连续移动', '演示中'], standing: ['客厅侧边', '保持站立', '演示中'],
+          sitting: ['沙发坐垫', '完成坐下', '演示中'], lying: ['沙发表面', '短时休息', '演示中'],
+          falling: ['客厅地面', '快速倒地后未恢复', '0.8 秒倒地（演示）'], prolonged: ['沙发表面', '超过个人作息基线', '≥ 2 小时（演示）']
+        };
+    let latestReadout = '';
+    function updatePoseReadout(pose, actionOverride = '') {
+      const [surface, action, duration] = poseDetails[pose];
+      const key = pose + actionOverride;
+      if (key === latestReadout) return;
+      latestReadout = key;
+      document.getElementById('pose-badge').textContent = poseLabels[pose];
+      document.getElementById('pose-value').textContent = poseLabels[pose];
+      document.getElementById('surface-value').textContent = surface;
+      document.getElementById('motion-value').textContent = actionOverride || action;
+      document.getElementById('duration-value').textContent = duration;
+      updateCareCopy(pose);
+    }
+
+    function requestPose(nextPose) {
+      activePose = nextPose;
+      if (nextPose === 'walking') {
+        transition = null;
+        setMotionLabel('当前：行走（场景内演示）');
+        updatePoseReadout('walking');
+        return;
+      }
+      const target = poseMap[nextPose];
+      transition = {
+        target: nextPose,
+        route: [...target.route, target.approach.clone()],
+        routeIndex: 0,
+        phase: 'walking',
+        settleStart: 0
+      };
+      const destination = nextPose === 'falling'
+        ? (room === 'bedroom' ? '床前空地' : '客厅空地')
+        : nextPose === 'standing'
+        ? (room === 'bedroom' ? '床侧通道' : '客厅侧边')
+        : nextPose === 'sitting'
+          ? (room === 'bedroom' ? '床边' : '沙发')
+          : (room === 'bedroom' ? '床上' : '沙发上');
+      setMotionLabel('当前：行走前往' + destination + '（演示）');
+      updatePoseReadout('walking', '前往' + destination);
+      // In a real deployment the alert begins with the detected event, not after the animation ends.
+      host.classList.toggle('danger-active', nextPose === 'falling');
+      host.classList.toggle('warning-active', nextPose === 'prolonged');
+    }
+
+    function moveAlongRoute(elapsed, delta) {
+      if (!transition) return { pose: activePose, blend: 1 };
+      if (transition.phase === 'walking') {
+        const waypoint = transition.route[transition.routeIndex];
+        const offset = waypoint.clone().sub(actorPosition);
+        offset.y = 0;
+        const distance = offset.length();
+        const speed = 1.45;
+        turnToward(offset.x, offset.z, delta);
+        if (distance <= speed * delta) {
+          actorPosition.x = waypoint.x;
+          actorPosition.z = waypoint.z;
+          actorPosition.y = .03;
+          transition.routeIndex += 1;
+          if (transition.routeIndex >= transition.route.length) {
+            transition.phase = 'settling';
+            transition.settleStart = elapsed;
+            const settlingText = transition.target === 'sitting' ? '正在坐下'
+              : transition.target === 'falling' ? '正在倒地'
+              : transition.target === 'prolonged' ? '进入久躺状态'
+              : '正在躺卧';
+            setMotionLabel('当前：' + poseLabels[transition.target] + '（' + settlingText + '）');
+            updatePoseReadout(transition.target, settlingText);
+          }
+        } else {
+          offset.normalize();
+          actorPosition.addScaledVector(offset, speed * delta);
+          actorPosition.y = .03;
+        }
+        if (transition.phase === 'walking') return { pose: 'walking', blend: 1 };
+      }
+
+      const target = poseMap[transition.target];
+      const duration = transition.target === 'falling' ? .56 : .78;
+      const progress = Math.min(1, (elapsed - transition.settleStart) / duration);
+      const eased = progress * progress * (3 - 2 * progress);
+      actorPosition.lerpVectors(target.approach, target.target, eased);
+      if (progress === 1) {
+        const finalPose = transition.target;
+        transition = null;
+        setMotionLabel('当前：' + poseLabels[finalPose] + '（演示）');
+        updatePoseReadout(finalPose);
+        return { pose: finalPose, blend: 1 };
+      }
+      return { pose: transition.target, blend: eased };
+    }
+
+    function resetPoseRig() {
+      const rig = poseSkeleton;
+      rig.group.rotation.set(0, 0, 0);
+      rig.body.rotation.set(0, 0, 0);
+      rig.torso.rotation.set(0, 0, 0);
+      for (const limb of [rig.leftArm, rig.rightArm, rig.leftLeg, rig.rightLeg]) {
+        limb.upperPivot.rotation.set(0, 0, 0);
+        limb.lowerPivot.rotation.set(0, 0, 0);
+      }
+    }
+
+    function updatePoseSkeleton(elapsed) {
+      const rig = poseSkeleton;
+      const delta = previousPoseTime ? Math.min(.05, elapsed - previousPoseTime) : 0;
+      previousPoseTime = elapsed;
+      resetPoseRig();
+      let renderPose = activePose;
+      let settleBlend = 1;
+      if (activePose === 'walking' && !transition) {
+        actorPosition.copy(poseMap.walking.origin);
+        const phase = elapsed * 1.05;
+        actorPosition.x += Math.sin(phase) * poseMap.walking.excursion;
+        actorPosition.z += Math.cos(phase) * .06;
+        turnToward(Math.cos(phase) * poseMap.walking.excursion, -Math.sin(phase) * .06, delta);
+      } else {
+        const transitionState = moveAlongRoute(elapsed, delta);
+        renderPose = transitionState.pose;
+        settleBlend = transitionState.blend;
+      }
+      if (renderPose !== 'walking') settleFacing(renderPose, delta, settleBlend);
+      rig.group.position.copy(actorPosition);
+      rig.scanGrid.position.set(actorPosition.x, .012, actorPosition.z);
+      const idle = Math.sin(elapsed * 2.2);
+      rig.joints.forEach((mesh, index) => mesh.scale.setScalar(1 + Math.sin(elapsed * 2.2 + index) * .025));
+
+      if (renderPose === 'walking') {
+        rig.group.rotation.y = actorYaw;
+        const stride = Math.sin(elapsed * 5.2) * .58;
+        rig.group.position.y += Math.abs(Math.sin(elapsed * 5.2)) * .025;
+        rig.leftLeg.upperPivot.rotation.x = stride;
+        rig.rightLeg.upperPivot.rotation.x = -stride;
+        rig.leftLeg.lowerPivot.rotation.x = Math.max(0, -stride) * .62;
+        rig.rightLeg.lowerPivot.rotation.x = Math.max(0, stride) * .62;
+        rig.leftArm.upperPivot.rotation.x = -stride * .72;
+        rig.rightArm.upperPivot.rotation.x = stride * .72;
+        rig.torso.rotation.z = idle * .025;
+      } else if (renderPose === 'standing') {
+        rig.group.rotation.y = actorYaw;
+        rig.group.position.y += idle * .012;
+        rig.leftArm.upperPivot.rotation.z = .08 + idle * .025;
+        rig.rightArm.upperPivot.rotation.z = -.08 - idle * .025;
+        rig.torso.rotation.z = idle * .012;
+      } else if (renderPose === 'sitting') {
+        rig.group.rotation.y = actorYaw;
+        rig.torso.rotation.x = -.12 * settleBlend;
+        rig.leftLeg.upperPivot.rotation.x = Math.PI / 2.05 * settleBlend;
+        rig.rightLeg.upperPivot.rotation.x = Math.PI / 2.05 * settleBlend;
+        rig.leftLeg.lowerPivot.rotation.x = -Math.PI / 2.05 * settleBlend;
+        rig.rightLeg.lowerPivot.rotation.x = -Math.PI / 2.05 * settleBlend;
+        rig.leftArm.upperPivot.rotation.x = -.22 * settleBlend;
+        rig.rightArm.upperPivot.rotation.x = -.22 * settleBlend;
+      } else if (renderPose === 'lying' || renderPose === 'prolonged' || renderPose === 'falling') {
+        orientOnSurface(rig, renderPose, settleBlend);
+        rig.leftArm.upperPivot.rotation.z = -.18;
+        rig.rightArm.upperPivot.rotation.z = .18;
+        if (renderPose === 'falling') {
+          // Spread limbs and a brief torso rotation make the fall distinct from
+          // a normal lie-down even after it has reached the floor.
+          rig.leftArm.upperPivot.rotation.z = -.68 * settleBlend;
+          rig.rightArm.upperPivot.rotation.z = .68 * settleBlend;
+          rig.torso.rotation.x = -.22 * Math.sin(settleBlend * Math.PI);
+          rig.leftLeg.upperPivot.rotation.x = .20 * settleBlend;
+          rig.rightLeg.upperPivot.rotation.x = -.20 * settleBlend;
+        }
+      }
+    }
+
+    document.querySelectorAll('[data-pose]').forEach((button) => {
+      button.addEventListener('click', () => {
+        requestPose(button.dataset.pose);
+        document.querySelectorAll('[data-pose]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+      });
+    });
+    // Useful for repeatable demo checks, e.g. ?room=bedroom&pose=lying.
+    // It does not change the normal landing state, which remains walking.
+    const poseFromUrl = new URLSearchParams(location.search).get('pose');
+    if (poseFromUrl && poseLabels[poseFromUrl]) {
+      requestPose(poseFromUrl);
+      document.querySelectorAll('[data-pose]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.pose === poseFromUrl));
+      });
+      if (new URLSearchParams(location.search).get('stage') === 'final' && poseMap[poseFromUrl]?.target) {
+        transition = null;
+        actorPosition.copy(poseMap[poseFromUrl].target);
+        setMotionLabel('当前：' + poseLabels[poseFromUrl] + '（终态检查）');
+        updatePoseReadout(poseFromUrl);
+      }
+    }
+
+    function frameModel(model) {
+      const box = new THREE.Box3().setFromObject(model);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const distance = Math.max(size.x, size.y, size.z) * 1.22;
+      controls.target.copy(center);
+      camera.position.copy(center).add(new THREE.Vector3(distance, distance * 0.62, distance));
+      camera.near = Math.max(distance / 100, 0.01);
+      camera.far = distance * 30;
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    new GLTFLoader().load(view.model, (gltf) => {
+      const model = gltf.scene;
+      // The Blender living room contained an earlier static illustrative person.
+      // Hide it so the interactive skeleton is the single, unambiguous pose layer.
+      model.traverse((object) => {
+        if (/illustrative person|person_/i.test(object.name)) object.visible = false;
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.filter(Boolean).forEach((material) => {
+          applyWarmMaterial(material);
+          // Preserve the authored colour system while allowing the added
+          // daylight to create depth rather than flattening the room.
+          if ('envMapIntensity' in material) material.envMapIntensity = 0.38;
+        });
+      });
+      scene.add(model);
+      frameModel(model);
+      loading.remove();
+      // Render once on load as well as in the animation loop. This makes the
+      // initial room reliably visible before the first interaction/frame tick.
+      renderer.render(scene, camera);
+    }, undefined, () => {
+      loading.textContent = '模型未能载入：请通过本地 HTTP 服务打开此页面。';
+    });
+
+    function resize() {
+      const { width, height } = host.getBoundingClientRect();
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+    }
+    new ResizeObserver(resize).observe(host);
+    resize();
+    renderer.setAnimationLoop(() => {
+      const elapsed = poseClock.getElapsedTime();
+      updatePoseSkeleton(elapsed);
+      updateCameraScanEffect(elapsed);
+      controls.update();
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
